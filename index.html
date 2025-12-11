@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Car Encyclopedia</title>
+  <style>
+    :root{
+      --accent:#0b74de;
+      --bg:#f3f4f7;
+      --card:#ffffff;
+      --muted:#666;
+      font-family:Inter,ui-sans-serif,system-ui,-apple-system,Helvetica,Arial;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      background:var(--bg);
+      color:#111;
+    }
+
+    /* header */
+    header{
+      display:flex;
+      align-items:center;
+      gap:12px;
+      padding:14px 20px;
+      background:transparent;
+      position:sticky;
+      top:0;
+      z-index:30;
+    }
+    header h2{margin:0;font-size:18px}
+    input.search{
+      flex:1;
+      padding:10px 12px;
+      border-radius:10px;
+      border:1px solid #e0e6ef;
+      background:#fff;
+      font-size:15px;
+    }
+    button {
+      background:var(--accent);
+      color:#fff;
+      border:none;
+      padding:9px 12px;
+      border-radius:10px;
+      cursor:pointer;
+      font-size:14px;
+    }
+
+    /* mobile menu button (top-left) */
+    .mobile-menu-btn{
+      display:none;
+      position:fixed;
+      left:12px;
+      top:12px;
+      z-index:1001;
+      background:#fff;
+      border-radius:8px;
+      padding:6px 10px;
+      box-shadow:0 6px 18px rgba(0,0,0,0.08);
+      cursor:pointer;
+      font-size:20px;
+      user-select:none;
+    }
+
+    /* layout */
+    .layout{
+      max-width:1300px;
+      margin:28px auto;
+      padding:0 18px;
+      display:grid;
+      grid-template-columns: 1fr 340px;
+      gap:28px;
+      transform:translateX(-36px); /* 살짝 왼쪽 느낌 */
+    }
+
+    .card{
+      background:var(--card);
+      border-radius:14px;
+      padding:16px;
+      box-shadow:0 6px 20px rgba(0,0,0,0.05);
+    }
+    .section-title{font-weight:600;margin-bottom:10px}
+
+    /* results grid */
+    .results{
+      display:grid;
+      grid-template-columns: repeat(auto-fill,minmax(360px,1fr));
+      gap:20px;
+      justify-content:start;
+    }
+
+    .car-item{
+      border-radius:12px;
+      overflow:hidden;
+      background:#fff;
+      box-shadow:0 4px 16px rgba(0,0,0,0.06);
+      display:flex;
+      flex-direction:column;
+      max-width:420px;
+      margin:0;
+    }
+    .car-thumb{width:100%;height:220px;object-fit:cover;border-bottom:1px solid #eee}
+    .meta{padding:12px 14px;text-align:center}
+    .meta h4{margin:0 0 6px;font-size:18px}
+    .meta p{margin:0;color:#555;font-size:14px}
+    .fav{border:none;background:#fafafa;padding:10px 0;cursor:pointer;border-top:1px solid #eee;font-size:16px}
+    .fav:hover{background:#f2f6fb}
+
+    /* collection visuals */
+    .collection-grid .card-visual{border-radius:10px;background:#fff;padding:10px;margin-bottom:12px;box-shadow:0 3px 12px rgba(0,0,0,0.04)}
+    .collection-grid img{width:100%;height:82px;object-fit:cover;border-radius:6px}
+
+    aside .card{margin-bottom:18px}
+
+    footer{text-align:center;color:var(--muted);font-size:13px;margin:36px 0}
+
+    /* mobile menu panel */
+    .mobile-menu{
+      display:none;
+      position:fixed;
+      left:0;
+      top:0;
+      width:260px;
+      height:100vh;
+      background:#fff;
+      box-shadow:6px 0 30px rgba(0,0,0,0.15);
+      z-index:1000;
+      padding-top:64px;
+    }
+    .mobile-menu .menu-header{padding:14px 16px;font-weight:700;border-bottom:1px solid #eee}
+    .mobile-menu .menu-item{padding:14px 16px;border-bottom:1px solid #fafafa;cursor:pointer}
+    .mobile-menu .menu-item:hover{background:#f6f7fb}
+
+    /* responsive */
+    @media (max-width:920px){
+      .mobile-menu-btn{display:block}
+      .layout{grid-template-columns:1fr;transform:none;padding:0 12px;margin-top:12px}
+      aside{display:none}
+      header{padding:12px}
+      .results{grid-template-columns:1fr;justify-items:center}
+      .car-item{max-width:560px;width:100%}
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 모바일 메뉴 버튼 -->
+  <div id="mobile-menu-btn" class="mobile-menu-btn" aria-label="메뉴" role="button">☰</div>
+
+  <!-- 모바일 메뉴 패널 -->
+  <div id="mobile-menu" class="mobile-menu" aria-hidden="true">
+    <div class="menu-header">메뉴</div>
+    <div class="menu-item" onclick="openFavorites()">⭐ 즐겨찾기</div>
+    <div class="menu-item" onclick="openCollection()">📦 내 컬렉션</div>
+  </div>
+
+  <header>
+    <h2 style="margin:0">Car Encyclopedia</h2>
+    <input id="search" class="search" placeholder="차 모델명을 입력하세요. 예: Maybach GLS 600" />
+    <button id="btn-search">검색</button>
+  </header>
+
+  <div class="layout">
+    <main>
+      <div class="card">
+        <div class="section-title">검색 결과</div>
+        <div id="results" class="results">검색어를 입력하세요.</div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <div class="section-title">일일 퀴즈</div>
+        <div id="quiz-area">
+          하루 1회 무료 퀴즈 → 정답 시 차량 카드 지급
+          <div style="margin-top:10px;display:flex;gap:8px">
+            <button id="btn-quiz">퀴즈 풀기</button>
+            <button id="btn-buy">추가 구매</button>
+          </div>
+          <div id="quiz-status" style="margin-top:10px;color:#666;font-size:13px"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <div class="section-title">내 컬렉션</div>
+        <div id="collection" class="collection-grid"></div>
+      </div>
+    </main>
+
+    <aside>
+      <div class="card">
+        <div class="section-title">즐겨찾기</div>
+        <div id="favorites"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">퀴즈 히스토리</div>
+        <div style="color:#666;font-size:14px">퀴즈 관련 상태가 여기에 표시됩니다.</div>
+      </div>
+    </aside>
+  </div>
+
+  <footer>Developer: hanbin</footer>
+
+<script>
+/* ---------- 데이터 ---------- */
+const CARS = [
+  {id:'maybach-gls600',brand:'Mercedes-Maybach',model:'GLS 600',power:550,zero:4.9,price:'4억~5억',img:'https://cdn.motor1.com/images/mgl/y2Gz9l/s1/2024-mercedes-maybach-gls600-review---48.jpg'},
+  {id:'bmw-m5',brand:'BMW',model:'M5 F90',power:600,zero:3.4,price:'1.5억~2억',img:'https://www.exoticcarhacks.com/wp-content/uploads/2024/04/banner-1.png'},
+  {id:'lambo-aventador',brand:'Lamborghini',model:'Aventador',power:770,zero:2.9,price:'5억~7억',img:'https://picsum.photos/seed/m3/800/480'},
+  {id:'porsche-911',brand:'Porsche',model:'911 Carrera',power:385,zero:4.0,price:'1억~1.6억',img:'https://picsum.photos/seed/m4/800/480'},
+  {id:'tesla-model-s',brand:'Tesla',model:'Model S Plaid',power:1020,zero:2.1,price:'1.4억~2억',img:'https://picsum.photos/seed/m5/800/480'},
+  {id:'toyota-supra',brand:'Toyota',model:'GR Supra',power:382,zero:4.1,price:'7천~1억',img:'https://picsum.photos/seed/m6/800/480'},
+  {id:'audi-r8',brand:'Audi',model:'R8',power:562,zero:3.4,price:'2억~3억',img:'https://i.namu.wiki/i/q8-Bz0yOeL8Xj4oQ4M0YIJRFF9vBiIqkXuURrg135K5fVG1NlSeeefEA2qGJgrSxTq5HFP9meVI3rdpkfz_RWQ.webp'},
+  {id:'ferrari-812',brand:'Ferrari',model:'812 Superfast',power:800,zero:2.9,price:'수억',img:'https://picsum.photos/seed/m8/800/480'},
+  {id:'rolls-phantom',brand:'Rolls-Royce',model:'Phantom',power:563,zero:5.3,price:'수억',img:'https://picsum.photos/seed/m9/800/480'},
+  {id:'mini-cooper',brand:'Mini',model:'Cooper S',power:189,zero:6.7,price:'3천~4천',img:'https://picsum.photos/seed/m10/800/480'}
+];
+
+const storage = {
+  get(k,d){const v=localStorage.getItem(k);return v?JSON.parse(v):d}, 
+  set(k,v){localStorage.setItem(k,JSON.stringify(v))}
+};
+
+let favorites = storage.get('ce.fav',[]);
+let collection = storage.get('ce.coll',[]);
+let quizMeta = storage.get('ce.quiz',{last:null,extra:0});
+
+/* ---------- helper ---------- */
+const $ = id=>document.getElementById(id);
+
+/* ---------- 렌더 ---------- */
+function renderFavorites(){
+  const box = $('favorites');
+  if(!favorites.length){ box.innerHTML = "<div style='color:#777;font-size:13px;'>비어있음</div>"; return; }
+  box.innerHTML = favorites.map(id=>{
+    const c = CARS.find(x=>x.id===id);
+    if(!c) return '';
+    return `<div class="car-item" style="margin-bottom:12px"><img src="${c.img}" class="car-thumb"><div class="meta"><h4>${c.brand} ${c.model}</h4></div></div>`;
+  }).join('');
+}
+
+function renderCollection(){
+  const box = $('collection');
+  if(!collection.length){ box.innerHTML = "<div style='color:#777;font-size:13px;'>비어있음</div>"; return; }
+  box.innerHTML = collection.map(card=>{
+    return `<div class="card-visual"><div style="display:flex;justify-content:space-between"><strong>${card.title}</strong><span style="font-size:12px">${card.rarity}</span></div><img src="${card.img}" style="margin-top:8px"><div style="font-size:13px;margin-top:6px">${card.meta}</div></div>`;
+  }).join('');
+}
+
+function renderResults(list){
+  const box = $('results');
+  if(!list || !list.length){ box.innerHTML = "<div style='color:#777;'>검색 결과 없음</div>"; return; }
+  box.innerHTML = list.map(c=>`
+    <div class="car-item">
+      <img src="${c.img}" class="car-thumb" alt="${c.brand} ${c.model}" />
+      <div class="meta">
+        <h4>${c.brand} ${c.model}</h4>
+        <p>마력 ${c.power} / 제로백 ${c.zero}s / ${c.price}</p>
+      </div>
+      <button class="fav" data-id="${c.id}">${favorites.includes(c.id)?'★':'＋'}</button>
+    </div>
+  `).join('');
+
+  box.querySelectorAll('button.fav').forEach(b=>b.addEventListener('click',e=>{
+    const id = e.currentTarget.dataset.id;
+    if(favorites.includes(id)) favorites = favorites.filter(x=>x!==id); else favorites.push(id);
+    storage.set('ce.fav',favorites);
+    renderFavorites();
+    renderResults(list);
+  }));
+}
+
+/* ---------- 검색 ---------- */
+function normalize(s){ return (s||'').toLowerCase().replace(/\s+/g,'').replace(/-/g,''); }
+function doSearch(q){ const v=normalize(q); if(!v) return renderResults([]); const found = CARS.filter(c=>normalize(c.brand+c.model).includes(v)); renderResults(found); }
+
+/* ---------- 퀴즈 ---------- */
+function canTakeDaily(){ const today = new Date().toISOString().slice(0,10); return quizMeta.last !== today || (quizMeta.extra && quizMeta.extra>0); }
+function updateQuizStatus(){ const s=$('quiz-status'); const today = new Date().toISOString().slice(0,10); s.textContent = (quizMeta.last===today ? '오늘 무료 퀴즈 완료' : '오늘 무료 퀴즈 가능') + (quizMeta.extra?` / 추가 ${quizMeta.extra}`:''); }
+
+function rollRarity(){ const r=Math.random()*100; if(r<60) return 'Common'; if(r<85) return 'Rare'; if(r<95) return 'Epic'; return 'Legendary'; }
+function giveRandomCard(){ const c=CARS[Math.floor(Math.random()*CARS.length)]; const rarity=rollRarity(); const card={title:`${c.brand} ${c.model}`,rarity,img:c.img,meta:`마력 ${c.power} / 제로백 ${c.zero}s`}; collection.push(card); storage.set('ce.coll',collection); renderCollection(); alert(`${rarity} 카드 획득!`); }
+
+function startQuiz(){
+  if(!canTakeDaily()){ alert('오늘 무료 불가. 추가 티켓 없거나 이미 사용'); return; }
+  const today = new Date().toISOString().slice(0,10);
+  if(quizMeta.last !== today) quizMeta.last = today; else quizMeta.extra--;
+  storage.set('ce.quiz',quizMeta); updateQuizStatus();
+
+  const c = CARS[Math.floor(Math.random()*CARS.length)];
+  const correct = c.power;
+  const choices = new Set([correct]);
+  while(choices.size<3){ choices.add(correct + (Math.random()<0.5?-1:1)*(50+Math.floor(Math.random()*100))); }
+  const arr=[...choices];
+  const ans = prompt(`${c.brand} ${c.model}의 마력은?\n1) ${arr[0]}\n2) ${arr[1]}\n3) ${arr[2]}\n번호 입력`);
+  if(!ans) return;
+  if(arr[ans-1]===correct) giveRandomCard(); else alert('오답');
+}
+
+/* ---------- 모바일 메뉴 동작 ---------- */
+(function(){
+  const menuBtn = document.getElementById('mobile-menu-btn');
+  const menu = document.getElementById('mobile-menu');
+  if(menuBtn && menu){
+    menuBtn.addEventListener('click', ()=> {
+      const open = menu.style.display === 'block';
+      menu.style.display = open ? 'none' : 'block';
+      menu.setAttribute('aria-hidden', open ? 'true' : 'false');
+    });
+
+    // 화면 바깥 클릭 시 닫기 (간단)
+    document.addEventListener('click',(e)=>{
+      if(!menu.contains(e.target) && !menuBtn.contains(e.target)){
+        menu.style.display = 'none';
+        menu.setAttribute('aria-hidden','true');
+      }
+    });
+  }
+})();
+
+function openFavorites(){
+  const r = document.getElementById('results');
+  r.innerHTML = document.getElementById('favorites').innerHTML || "<div style='color:#777;'>즐겨찾기 없음</div>";
+  document.getElementById('mobile-menu').style.display = 'none';
+}
+function openCollection(){
+  const r = document.getElementById('results');
+  r.innerHTML = document.getElementById('collection').innerHTML || "<div style='color:#777;'>컬렉션 없음</div>";
+  document.getElementById('mobile-menu').style.display = 'none';
+}
+
+/* ---------- 이벤트 바인딩 ---------- */
+$('btn-search').addEventListener('click', ()=> doSearch($('search').value));
+$('search').addEventListener('keydown', e=> { if(e.key === 'Enter') doSearch(e.target.value); });
+
+$('btn-quiz').addEventListener('click', startQuiz);
+$('btn-buy').addEventListener('click', ()=> { quizMeta.extra = (quizMeta.extra||0)+1; storage.set('ce.quiz',quizMeta); updateQuizStatus(); alert('추가 티켓 +1'); });
+
+/* ---------- 초기화 ---------- */
+renderFavorites();
+renderCollection();
+updateQuizStatus();
+</script>
+</body>
+</html>
